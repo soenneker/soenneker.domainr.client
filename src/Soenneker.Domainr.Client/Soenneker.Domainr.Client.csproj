@@ -46,7 +46,7 @@
     </ItemGroup>
 
     <ItemGroup>
-        <PackageReference Include="Soenneker.Utils.HttpClientCache" Version="11.0.2190" />
+        <PackageReference Include="Soenneker.Utils.HttpClientCache" Version="11.0.2192" />
         <PackageReference Include="Soenneker.Extensions.Configuration" Version="11.0.922" />
     </ItemGroup>
 </Project>
