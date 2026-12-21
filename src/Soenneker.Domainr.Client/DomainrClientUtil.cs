@@ -17,7 +17,7 @@ public sealed class DomainrClientUtil : IDomainrClientUtil
     private readonly string _host;
     private readonly string _apiKey;
 
-    private const string _clientId = nameof(DomainrClientUtil);
+    private readonly string _clientId = Guid.NewGuid().ToString("N");
 
     public DomainrClientUtil(IHttpClientCache httpClientCache, IConfiguration configuration)
     {
@@ -29,14 +29,14 @@ public sealed class DomainrClientUtil : IDomainrClientUtil
     public ValueTask<HttpClient> Get(CancellationToken cancellationToken = default)
     {
         // No closure: state passed explicitly + static lambda
-        return _httpClientCache.Get(_clientId, (host: _host, apiKey: _apiKey), static state => new HttpClientOptions
+        return _httpClientCache.Get(_clientId, this, static provider => new HttpClientOptions
         {
-            BaseAddress = new Uri($"https://{state.host}/v2/"),
+            BaseAddress = new Uri("https://" + provider._host + "/v2/"),
             AllowAutoRedirect = false,
             DefaultRequestHeaders = new System.Collections.Generic.Dictionary<string, string>
             {
-                { "x-rapidapi-key", state.apiKey },
-                { "x-rapidapi-host", state.host }
+                { "x-rapidapi-key", provider._apiKey },
+                { "x-rapidapi-host", provider._host }
             }
         }, cancellationToken);
     }
