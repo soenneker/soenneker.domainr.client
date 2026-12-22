@@ -17,7 +17,7 @@ public sealed class DomainrClientUtil : IDomainrClientUtil
     private readonly string _host;
     private readonly string _apiKey;
 
-    private string? _clientId;
+    private readonly string _clientId = Guid.NewGuid().ToString("N");
 
     public DomainrClientUtil(IHttpClientCache httpClientCache, IConfiguration configuration)
     {
@@ -29,7 +29,7 @@ public sealed class DomainrClientUtil : IDomainrClientUtil
     public ValueTask<HttpClient> Get(CancellationToken cancellationToken = default)
     {
         // No closure: state passed explicitly + static lambda
-        return _httpClientCache.Get(Volatile.Read(ref _clientId) ?? InitializeCacheKey(), this, static provider => new HttpClientOptions
+        return _httpClientCache.Get(_clientId, this, static provider => new HttpClientOptions
         {
             BaseAddress = new Uri("https://" + provider._host + "/v2/"),
             AllowAutoRedirect = false,
@@ -41,22 +41,13 @@ public sealed class DomainrClientUtil : IDomainrClientUtil
         }, cancellationToken);
     }
 
-    private string InitializeCacheKey()
-    {
-        Span<byte> bytes = stackalloc byte[16];
-        Guid.NewGuid().TryWriteBytes(bytes);
-        string key = System.Buffers.Text.Base64Url.EncodeToString(bytes);
-        return Interlocked.CompareExchange(ref _clientId, key, null) ?? key;
-    }
-
     public void Dispose()
     {
-        if (Volatile.Read(ref _clientId) is { } key)
-            _httpClientCache.RemoveSync(key);
+        _httpClientCache.RemoveSync(_clientId);
     }
 
     public ValueTask DisposeAsync()
     {
-        return Volatile.Read(ref _clientId) is { } key ? _httpClientCache.Remove(key) : default;
+        return _httpClientCache.Remove(_clientId);
     }
 }
