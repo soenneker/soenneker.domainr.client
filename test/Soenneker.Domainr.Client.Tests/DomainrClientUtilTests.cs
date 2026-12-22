@@ -1,3 +1,8 @@
+using Soenneker.Utils.HttpClientCache;
+using System;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.Extensions.Configuration;
 using Soenneker.Domainr.Client.Abstract;
 using Soenneker.Tests.HostedUnit;
 
@@ -11,6 +16,34 @@ public class DomainrClientUtilTests : HostedUnitTest
     public DomainrClientUtilTests(Host host) : base(host)
     {
         _util = Resolve<IDomainrClientUtil>(true);
+    }
+
+    [Test]
+    public async Task ConcurrentFirstCallsShareOneClient(CancellationToken cancellationToken)
+    {
+        using var cache = new HttpClientCache();
+        IConfiguration config = new ConfigurationBuilder().AddInMemoryCollection().Build();
+        config["Domainr:Host"] = "example.invalid";
+        config["Domainr:ApiKey"] = "test-key";
+        await using var provider = new DomainrClientUtil(cache, config);
+        var start = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        async Task<System.Net.Http.HttpClient> GetClient()
+        {
+            await start.Task;
+            return await provider.Get(cancellationToken);
+        }
+
+        var calls = new Task<System.Net.Http.HttpClient>[16];
+        for (int i = 0; i < calls.Length; i++)
+            calls[i] = GetClient();
+
+        start.SetResult();
+        var clients = await Task.WhenAll(calls);
+        foreach (var client in clients)
+        {
+            if (!ReferenceEquals(clients[0], client))
+                throw new InvalidOperationException("Concurrent callers received different clients.");
+        }
     }
 
     [Test]
